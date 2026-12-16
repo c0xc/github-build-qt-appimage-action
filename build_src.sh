@@ -3,7 +3,7 @@
 # vim: tabstop=4 shiftwidth=4 softtabstop=4
 # -*- sh-basic-offset: 4 -*-
 #
-# GITHUB BUILD PIPELINE - APPLICATION BUILD SCRIPT
+# BUILD PIPELINE - APPLICATION BUILD SCRIPT
 
 if [[ -z "$GITHUB_WORKSPACE" ]]; then
     echo "workspace directory missing" >&2
@@ -54,6 +54,24 @@ fi
 echo -n "= "
 which qmake || exit $?
 echo
+
+# CMake projects: configure, build and package with the project's own AppImage script
+if [ -f "CMakeLists.txt" ]; then
+    echo "BUILD - CMAKE"
+    cmake -S . -B build/full \
+        -DQSCAN_ENABLE_GSTREAMER="${QSCAN_ENABLE_GSTREAMER:-ON}" \
+        -DQSCAN_ENABLE_QPDF="${QSCAN_ENABLE_QPDF:-ON}" \
+        -DQSCAN_ENABLE_OPENCV="${QSCAN_ENABLE_OPENCV:-ON}" \
+        -DQSCAN_ENABLE_TIFF="${QSCAN_ENABLE_TIFF:-ON}" \
+        -DQSCAN_ENABLE_MOBILE_SOURCE="${QSCAN_ENABLE_MOBILE_SOURCE:-OFF}" \
+        ${QSCAN_EXTRA_CMAKE_FLAGS:-} || exit $?
+    cmake --build build/full -j"$(nproc)" || exit $?
+    BUILD_DIR="$GITHUB_WORKSPACE/build/full" \
+        bash "$GITHUB_WORKSPACE/scripts/create-appimage.sh" || exit $?
+    ls -lAh build/full/QScan-x86_64.AppImage
+    tar cf build.tar -C build/full QScan-x86_64.AppImage
+    exit 0
+fi
 
 # Prepare linuxdeploy tool for creating AppImage
 # It should be included in the Docker container, but if not, download it...
