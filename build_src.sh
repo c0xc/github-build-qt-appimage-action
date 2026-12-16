@@ -5,11 +5,12 @@
 #
 # BUILD PIPELINE - APPLICATION BUILD SCRIPT
 
-if [[ -z "$GITHUB_WORKSPACE" ]]; then
+WORKSPACE="${WORKSPACE:-$PWD}"
+if [ ! -d "$WORKSPACE" ]; then
     echo "workspace directory missing" >&2
     exit 1
 fi
-cd "$GITHUB_WORKSPACE" || exit $?
+cd "$WORKSPACE" || exit $?
 
 if ! type which >/dev/null 2>&1; then
     echo "core dependency missing: which" >&2
@@ -66,8 +67,8 @@ if [ -f "CMakeLists.txt" ]; then
         -DQSCAN_ENABLE_MOBILE_SOURCE="${QSCAN_ENABLE_MOBILE_SOURCE:-OFF}" \
         ${QSCAN_EXTRA_CMAKE_FLAGS:-} || exit $?
     cmake --build build/full -j"$(nproc)" || exit $?
-    BUILD_DIR="$GITHUB_WORKSPACE/build/full" \
-        bash "$GITHUB_WORKSPACE/scripts/create-appimage.sh" || exit $?
+    BUILD_DIR="$WORKSPACE/build/full" \
+        bash "$WORKSPACE/scripts/create-appimage.sh" || exit $?
     ls -lAh build/full/QScan-x86_64.AppImage
     tar cf build.tar -C build/full QScan-x86_64.AppImage
     exit 0
