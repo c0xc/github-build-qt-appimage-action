@@ -1,4 +1,4 @@
-# QScan Qt6 build container on Rocky 8, using c0xc's own Qt 6.10.1 image
+# Qt6 build container on Rocky 8, using c0xc's own Qt 6.10.1 image
 FROM ghcr.io/c0xc/qt-6.10.1-rocky8:latest
 
 # Application runtime libraries (bundled into the AppImage)

@@ -55,52 +55,6 @@ echo -n "= "
 which qmake || exit $?
 echo
 
-# CMake projects: configure, build and package with the project's own AppImage script
-if [ -f "CMakeLists.txt" ]; then
-    echo "BUILD - CMAKE"
-    cmake -S . -B build/full \
-        -DQSCAN_ENABLE_GSTREAMER="${QSCAN_ENABLE_GSTREAMER:-ON}" \
-        -DQSCAN_ENABLE_QPDF="${QSCAN_ENABLE_QPDF:-ON}" \
-        -DQSCAN_ENABLE_OPENCV="${QSCAN_ENABLE_OPENCV:-ON}" \
-        -DQSCAN_ENABLE_TIFF="${QSCAN_ENABLE_TIFF:-ON}" \
-        -DQSCAN_ENABLE_MOBILE_SOURCE="${QSCAN_ENABLE_MOBILE_SOURCE:-OFF}" \
-        ${QSCAN_EXTRA_CMAKE_FLAGS:-} || exit $?
-    cmake --build build/full -j"$(nproc)" || exit $?
-    BUILD_DIR="$WORKSPACE/build/full" \
-        bash "$WORKSPACE/scripts/create-appimage.sh" || exit $?
-    ls -lAh build/full/QScan-x86_64.AppImage
-    tar cf build.tar -C build/full QScan-x86_64.AppImage
-    exit 0
-fi
-
-# Prepare linuxdeploy tool for creating AppImage
-# It should be included in the Docker container, but if not, download it...
-linuxdeploy=linuxdeploy-x86_64.AppImage
-if ! which $linuxdeploy >/dev/null 2>&1; then
-    # Copy (from Docker image) or (try to) download linuxdeploy tool
-    echo "getting deploy tool: $linuxdeploy"
-    if [ -f "/var/tmp/$linuxdeploy" ]; then
-        (cd /usr/local/bin && cp -v /var/tmp/$linuxdeploy . && chmod +x $linuxdeploy)
-    else
-        # https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20220822-1/linuxdeploy-x86_64.AppImage
-        # https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-        (cd /usr/local/bin && wget -nv https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/$linuxdeploy && chmod +x $linuxdeploy)
-    fi
-    # linuxdeploy Qt plugin
-    if [ -x "/usr/local/bin/linuxdeploy-plugin-qt-x86_64.AppImage" ]; then
-        :
-    elif [ -f "/var/tmp/linuxdeploy-plugin-qt-x86_64.AppImage" ]; then
-        (cd /usr/local/bin && cp -v /var/tmp/linuxdeploy-plugin-qt-x86_64.AppImage . && chmod +x linuxdeploy-plugin-qt-x86_64.AppImage)
-    else
-        # https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20220822-1/linuxdeploy-x86_64.AppImage
-        # https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-        (cd /usr/local/bin && wget -nv https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage && chmod +x linuxdeploy-plugin-qt-x86_64.AppImage)
-    fi
-fi
-echo -n "= "
-which $linuxdeploy
-echo
-
 # Install other system dependencies
 if [ -n "$INSTALL_DEBIAN" ]; then
     if which apt-get >/dev/null 2>&1; then
@@ -132,6 +86,51 @@ if [ -n "$INSTALL_FEDORA" ] && (which yum >/dev/null 2>&1); then
 
     done
 fi
+
+# CMake projects: configure, build and package with the project's own AppImage script
+if [ -f "CMakeLists.txt" ]; then
+    echo "BUILD - CMAKE"
+    cmake -S . -B build/full ${CMAKE_FLAGS:-} || exit $?
+    cmake --build build/full -j"$(nproc)" || exit $?
+    BUILD_DIR="$WORKSPACE/build/full" \
+        bash "$WORKSPACE/scripts/create-appimage.sh" || exit $?
+    appimage=$(ls build/full/*-x86_64.AppImage 2>/dev/null | head -n 1)
+    if [ ! -f "$appimage" ]; then
+        echo "AppImage not found in build/full" >&2
+        exit 1
+    fi
+    ls -lAh "$appimage"
+    tar cf build.tar -C build/full "$(basename "$appimage")"
+    exit 0
+fi
+
+# Prepare linuxdeploy tool for creating AppImage
+# It should be included in the Docker container, but if not, download it...
+linuxdeploy=linuxdeploy-x86_64.AppImage
+if ! which $linuxdeploy >/dev/null 2>&1; then
+    # Copy (from Docker image) or (try to) download linuxdeploy tool
+    echo "getting deploy tool: $linuxdeploy"
+    if [ -f "/var/tmp/$linuxdeploy" ]; then
+        (cd /usr/local/bin && cp -v /var/tmp/$linuxdeploy . && chmod +x $linuxdeploy)
+    else
+        # https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20220822-1/linuxdeploy-x86_64.AppImage
+        # https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+        (cd /usr/local/bin && wget -nv https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/$linuxdeploy && chmod +x $linuxdeploy)
+    fi
+    # linuxdeploy Qt plugin
+    if [ -x "/usr/local/bin/linuxdeploy-plugin-qt-x86_64.AppImage" ]; then
+        :
+    elif [ -f "/var/tmp/linuxdeploy-plugin-qt-x86_64.AppImage" ]; then
+        (cd /usr/local/bin && cp -v /var/tmp/linuxdeploy-plugin-qt-x86_64.AppImage . && chmod +x linuxdeploy-plugin-qt-x86_64.AppImage)
+    else
+        # https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20220822-1/linuxdeploy-x86_64.AppImage
+        # https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+        (cd /usr/local/bin && wget -nv https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage && chmod +x linuxdeploy-plugin-qt-x86_64.AppImage)
+    fi
+fi
+echo -n "= "
+which $linuxdeploy
+echo
 
 # Build application and copy it to AppDir/
 pro_file=$(find . -mindepth 1 -maxdepth 1 -name "*.pro")
